@@ -7,13 +7,14 @@ on:
   # yet - so it posts once per gameweek.
   schedule:
     - cron: "23 * * * *"
-  # Lets you run it by hand from the Actions tab.
+  # Lets you run it by hand from the Actions tab. An outside scheduler (cron-job.org) also
+  # calls this every hour with mode = auto, because GitHub's own schedule can lag by hours.
   workflow_dispatch:
     inputs:
       mode:
-        description: "preview = nothing public | page = web page only | test = web page + test chat (if set up) | post = web page + Teams"
+        description: "preview = nothing public | page = web page only | test = web page + test chat (if set up) | post = web page + Teams | auto = same as the hourly check (posts only a new, final gameweek)"
         type: choice
-        options: [preview, page, test, post]
+        options: [preview, page, test, post, auto]
         default: preview
       gameweek:
         description: "Gameweek number (leave blank for the latest finished one)"
@@ -35,10 +36,14 @@ jobs:
     environment:
       name: github-pages
     env:
-      MODE: ${{ github.event_name == 'schedule' && 'scheduled' || inputs.mode }}
+      MODE: ${{ (github.event_name == 'schedule' || inputs.mode == 'auto') && 'scheduled' || inputs.mode }}
       HAS_WEBHOOK: ${{ secrets.TEAMS_WEBHOOK_URL != '' }}
     steps:
+      # Check out the branch's latest commit (not the one at trigger time), so a run that waited
+      # behind another one sees the gameweek it just posted and doesn't post it twice.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-python@v5
         with:

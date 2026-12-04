@@ -22,11 +22,14 @@ the Month, "What if?" (everyone's original team, untouched), "Behind the
 numbers" stats, and up to five short notes. Past gameweek data used by "What
 if?" is saved in `state/cache/` so each run fetches less.
 
-**When it posts:** GitHub checks every hour. It posts once per gameweek, at the
+**When it posts:** the workflow checks every hour. It posts once per gameweek, at the
 first check after FPL has officially finished and checked the gameweek (this can
 be up to a day after the last match, as FPL keeps adjusting points until then)
-**and** our league tables show the final points. GitHub sometimes skips
-scheduled runs; if a post is late, run the workflow by hand with mode = `post`.
+**and** our league tables show the final points. GitHub's own hourly schedule
+often runs only every 6-12 hours, so an outside scheduler (cron-job.org, see
+"Reliable hourly checks" below) also starts the workflow every hour with
+mode = `auto`. Both kinds of check can run; a gameweek is still only posted once.
+If a post is late, run the workflow by hand with mode = `post`.
 
 ---
 
@@ -105,6 +108,22 @@ your Teams chat within seconds. After that, it posts automatically every gamewee
 - GitHub pauses scheduled jobs in repositories with no activity for 60 days.
   Each weekly post records the gameweek it sent, which counts as activity, so
   this shouldn't happen during the season.
+
+## Reliable hourly checks (cron-job.org)
+GitHub delays scheduled runs, so a free cron-job.org job starts the workflow every hour.
+1. On GitHub: **Settings → Developer settings → Personal access tokens → Fine-grained
+   tokens → Generate new token**. Repository access: only this repository.
+   Permissions: **Actions: Read and write** (nothing else). Pick the longest expiry
+   you're comfortable with and note the date: the checks stop when it expires.
+2. On cron-job.org (free account): **Create cronjob**.
+   - URL: `https://api.github.com/repos/jdellborg/Fantasy-Football/actions/workflows/weekly-update.yml/dispatches`
+   - Schedule: every hour (e.g. minute 47).
+   - Advanced → Request method: **POST**. Headers:
+     `Authorization: Bearer <your token>`, `Accept: application/vnd.github+json`,
+     `Content-Type: application/json`, `User-Agent: fpl-weekly-cron`.
+   - Request body: `{"ref":"claude/fantasy-football-teams-update-dntqx8","inputs":{"mode":"auto"}}`
+3. Use **Test run**: it should return HTTP 204, and a new "FPL weekly update" run appears in
+   the Actions tab saying "No new finished gameweek" (or posting a new one).
 
 ## For the technically curious
 Python 3, standard library only, using the public FPL API. Run the tests with
